@@ -1,0 +1,173 @@
+# Slow reads of old data on Phison E18 SSDs: two GIGABYTE AORUS Gen4 7000s measured
+
+Stefan Zipproth ([acrion](https://github.com/acrion)), 27 November 2026
+
+## Summary
+
+- On two GIGABYTE AORUS Gen4 7000s 2TB (GP-AG70S2TB, controller Phison PS5018-E18, firmware EIFM31.3), data that has not been written for a few months is read many times slower than freshly written data. A single 128 KiB read then takes 10 to 30 ms instead of 0.3 to 0.7 ms, and whole files are read at 9 to 30 MiB/s instead of 1100 to 2400 MiB/s.
+- Not all old files are impacted. The rate at which a file ages depends on its write pattern: files created during periods when many gigabytes were written simultaneously age the most severely.
+- On the data drive, which was 90 % full with old data, the drive repeatedly failed to respond to write commands for over 30 seconds, resulting in damage to a virtual machine stored on it.
+- Re-writing the data restores performance for a few weeks.
+- The fix exists. Corsair released firmware EIFM31.7 for its drives with the same controller in July 2025: "Improved performance for handling of aged data blocks". Kingston and Sabrent also distribute updates. GIGABYTE offers no firmware newer than EIFM31.3 for this drive, and when questioned about a future update, it did not say.
+- Below are the measurements, a one-line check for your own drive under Linux, the cure, and my correspondence with GIGABYTE.
+
+## The drives
+
+Both drives were part of a complete PC bought in September 2022, and both operate under firmware EIFM31.3. One drive holds the operating system (Linux on ZFS), while the other holds data (btrfs until 20 November 2026, ZFS thereafter). GIGABYTE advertises the drive with sequential read speeds reaching up to 7000 MB/s and grants a warranty covering five years or 1400 TBW, whichever comes first.
+
+SMART reveals no anomalies on either drive: no critical warning, no media errors, 100 % available spare, 11 % and 20 % "Percentage Used" following 100 TB and 178 TB written.
+
+## What happens
+
+### Whole files
+
+On 26 November 2026 I examined each file on the system drive's `/home` that meets the criteria of being at least 256 MiB in size, written once and never changed, and aged between 12 and 36 weeks: I read the initial 256 MiB in pieces of 1 MiB, using `O_DIRECT`, ensuring the page cache remains uninvolved.
+
+| Files | Count | Slowest | Median | Fastest | Below 30 MiB/s |
+|---|---|---|---|---|---|
+| not written since they were created | 116 | 9.0 MiB/s | 700 MiB/s | 1845 MiB/s | 25 |
+| rewritten in the five days before | 21 | 1095 MiB/s | 1783 MiB/s | 2434 MiB/s | 0 |
+
+Both groups share the same age range. The second group differs solely in that a rolling rewrite (see "The cure") had written its blocks again shortly before.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../data/nvme0-whole-files-2026-11-26-dark.svg">
+  <img alt="Scatter plot of read speed versus the age of the data. The 116 files that were never written again spread from 9 to 1845 MiB/s, whereas the 21 files that were rewritten fall between 1095 and 2434 MiB/s." src="../data/nvme0-whole-files-2026-11-26-light.svg">
+</picture>
+
+### Single reads by the age of the data
+
+These probes read files that were written once and never changed, taking one whole 128 KiB record per read, again using `O_DIRECT`, and organize the reads according to the age of the data.
+
+System drive, 20 November 2026 (1628 files, approximately 27,000 reads):
+
+- For up to eight weeks of age, no read exceeded 10 ms, with the exception of one file. Reads measuring between 2 and 10 ms begin appearing from five weeks onward.
+- The first slow batch of files is 58 days old: 9 % of its reads surpassed 10 ms. The subsequent batch is 73 days old: 47 %.
+- At ten to eleven weeks, 15 % of all reads exceeded 10 ms. In the older weeks, the proportion ranges between 0 and 23 %.
+
+Data drive, 20 November 2026, before its reconstruction:
+
+- Data up to 13 weeks old was never slow. Starting at 14 weeks, individual files are slow.
+- Among the data written in 2023 or earlier, between 56 and 100 % of the reads took longer than 10 ms.
+
+The data drive kept its data speed for approximately six weeks more and operates around 10 °C cooler than the system drive. I take the temperature at which the data is stored as the probable cause, implying that the slowdown may begin earlier during summer months.
+
+### How the data was written matters
+
+On the system drive, I evaluated files ranging from 8 to 36 weeks old based on the amount of data written during the same clock hour they were created. For reads originating from files written in an hour exceeding 10 GiB, between 17 and 22 % required more than 10 ms. For files written in an hour with under 1 GiB, the figure was 0.5 %. I do not know the underlying mechanism. Writes that bypass the drive's SLC cache, or the temperature during cell programming, could be contributing factors. A restore from a backup or a large copy constitutes precisely such a bulk write.
+
+It is wrong to say that every old file exhibits slowness. Among the old files located on the system drive, one fifth read at less than 30 MiB/s and nearly one third at less than 100 MiB/s, whereas the remainder performed quickly. Therefore, a check that reads only a few old files may miss the fault.
+
+### Stalls
+
+From 5 to 19 November 2026, the data drive failed to respond to 53 I/O commands within 30 seconds, 52 of those being writes, and the Linux kernel aborted each one:
+
+```
+nvme nvme1: I/O tag 768 (9300) opcode 0x1 (Write) QID 3 timeout, aborting req_op:WRITE(1) size:114688
+```
+
+At that time, the drive was 90 % full, with almost all space occupied by old data, and a virtual machine stored on it was found to be damaged. The system drive has never exhibited such behaviour. I cannot prove that the stalls stem from the same cause as the slow reads. Since the drive was rebuilt on 20 November 2026 and every piece of its data was written anew, no stall has occurred.
+
+## Check your own drive (Linux)
+
+This line reads the first 32 MiB of 40 randomly selected files, each at least 32 MiB in size, from your home directory, bypassing the page cache, and prints the age of each file's data alongside its read speed. It changes nothing and needs no root privileges. To test a different drive, replace `~` with its mount point. Execute it using bash or zsh.
+
+```bash
+n=$(date +%s); find ~ -xdev -type f -size +32M -print0 2>/dev/null | shuf -z -n 40 | while IFS= read -r -d '' f; do set -- $(stat -c '%W %Y' -- "$f"); r=$(LC_ALL=C dd if="$f" of=/dev/null bs=1M count=32 iflag=direct 2>&1 | awk '/copied/ {printf "%6.0f MB/s", $1/$(NF-3)/1e6}'); printf '%5d days %s\n' $(( (n - ($1 > $2 ? $1 : $2)) / 86400 )) "${r:-  read failed}"; done | sort -n
+```
+
+Which drive and firmware you are using: `lsblk -d -o NAME,MODEL,REV`
+
+On a healthy drive, every line exhibits a similar speed. If files older than a few weeks read at a small fraction of the speed of the young ones, the drive has the fault. Run it twice: a single slow line might also come from another program that uses the drive simultaneously.
+
+This is the output it produces on the system drive described here, on 27 November 2026, after the rolling rewrite had already refreshed roughly a fifth of the old data:
+
+```
+    0 days   1689 MB/s
+    7 days   1632 MB/s
+   13 days   1726 MB/s
+   13 days   1892 MB/s
+   13 days   2107 MB/s
+   13 days   2443 MB/s
+   20 days    434 MB/s
+   20 days   1524 MB/s
+   23 days   1360 MB/s
+   63 days   1711 MB/s
+   64 days    611 MB/s
+   65 days     82 MB/s
+   65 days   1913 MB/s
+   65 days   1963 MB/s
+   80 days   3378 MB/s
+   82 days   1536 MB/s
+   93 days      9 MB/s
+   93 days     51 MB/s
+   93 days     60 MB/s
+   95 days   2254 MB/s
+   97 days   1552 MB/s
+  111 days   1621 MB/s
+  150 days     10 MB/s
+  150 days     10 MB/s
+  150 days     18 MB/s
+  150 days     19 MB/s
+  150 days     34 MB/s
+  150 days     43 MB/s
+  150 days     44 MB/s
+  150 days   1486 MB/s
+  150 days   1568 MB/s
+  150 days   1586 MB/s
+  150 days   1719 MB/s
+  165 days     51 MB/s
+  165 days   1541 MB/s
+  241 days    655 MB/s
+  241 days    989 MB/s
+  241 days   1523 MB/s
+  241 days   1831 MB/s
+  246 days     15 MB/s
+```
+
+As the age of the data, the line takes the timestamp when the file was created on this filesystem, or the time of its most recent modification if that is later. Thus, a file restored with its original timestamps is considered young, which is correct. What the line cannot see: data that was rewritten beneath the filesystem (by a balance, by `zfs rewrite`, or by the drive itself) is treated as old yet reads fast, and a file that was modified only partially is considered young. On ZFS older than 2.3, `O_DIRECT` has no effect, and a file still present in the ARC reads fast.
+
+## The cure: write the data again
+
+Data that gets rewritten reads fast again, but only for weeks: on the system drive, the first data slowed down after eight weeks. Since 21 November 2026, I rewrite all data from both drives in hourly slices, ensuring each block is written once every four weeks (using ZFS with `zfs rewrite`, OpenZFS 2.4). This results in approximately 19 TB of additional writes per drive annually, and that costs warranty life: the warranty ends at 1400 TBW. On alternative filesystems, copying a file and replacing the original with the copy achieves the same outcome, yet it breaks hard links and shared extents and doubles the space a file takes in snapshots. Under Windows, utilities like DiskFresh perform this task.
+
+This serves as a workaround rather than a definitive fix: it must remain active for the duration that the drive is in use.
+
+## The fix: firmware
+
+The controller and firmware for these drives come from Phison, which supplies the identical firmware line to several SSD brands. Three of them have released firmware updates for it:
+
+| Brand | Drives | Firmware | Released | What the release note says |
+|---|---|---|---|---|
+| Kingston | KC3000, FURY Renegade | EIFK31.7 | 8 July 2024 | "Improved decoding flow to prevent excessive latency found on certain platforms" |
+| Corsair | MP600 PRO, PRO XT, PRO LPX, PRO NH | EIFM31.7 | 24 July 2025 | "Improved performance for handling of aged data blocks. This addresses slow performance sometimes observed for files that have not been accessed in a long time." and "This update only applies to drives with existing version 3x.x." |
+| Sabrent | Rocket 4 Plus, certain batches | R4PB47.5 | from October 2025, available upon request via its support, Windows only | "optimizing the static data refresh algorithm" (Sabrent's support in its forum) |
+| GIGABYTE | AORUS Gen4 7000s 2TB | none newer than EIFM31.3 | – | – |
+
+Corsair's note details the exact issue mentioned above, and it pertains specifically to version 3x.x, which includes EIFM31.3. Kingston's note addresses only latency in general terms. Firmware updates are tied to each brand's respective drives, meaning the owner of a GIGABYTE drive cannot install Corsair's build through any supported method.
+
+The sole software GIGABYTE offers for this drive is the SSD Toolbox for Windows (version B26.0305.1 from 18 March 2026). As far as I can tell based on its files, it does not retrieve updates online: instead, it compares the drive's firmware against a table included within the application (`FirmwareModules.xml`). For this controller, the table contains a single entry, from EIFM21.1 to EIFM21.2. Consequently, a drive running EIFM31.x will never be offered an update, whatever firmware GIGABYTE may have. Anyone can verify this by examining the [archived copy of the Toolbox](https://web.archive.org/web/20260828073927/https://download.gigabyte.com/FileList/Utility/ssd_utility_ssd-tool-box_B26.0305.1.zip).
+
+## What GIGABYTE answered
+
+I reached out to GIGABYTE's support on three occasions, spanning from 20 to 26 November 2026. The complete correspondence can be found in [gigabyte-support.md](gigabyte-support.md).
+
+- 20 November: Is there a firmware update newer than EIFM31.3, or is one planned? The answer: install the SSD Toolbox; if it finds no update, then none exists.
+- 24 November: The Toolbox fails to locate one, as its table lacks an entry for EIFM31.x. The answer: if the Toolbox detects no update, there is currently no newer firmware available.
+- 26 November: Will GIGABYTE release EIFM31.7 or a later version for this drive, and when? If not, will it replace the drives under warranty? The reply from 27 November: a newer firmware "will be made available through the SSD Toolbox or published directly on the official website under the product's support page" if it becomes available, and warranty questions are handled by the original seller.
+
+So GIGABYTE did not specify if it will release the fix, or when. A request to the PC's vendor remains pending.
+
+## Sources
+
+- Corsair, release notes for EIFM31.7 targeting the MP600 PRO: <https://www.corsair.com/us/en/explorer/release-notes/ssd-firmware/mp600-pro-eifm317/> ([archived 4 February 2026](https://web.archive.org/web/20260204002207/https://www.corsair.com/us/en/explorer/release-notes/ssd-firmware/mp600-pro-eifm317/))
+- Kingston, release notes for EIFK31.7: <https://media.kingston.com/support/downloads/SKC3000_SFYR_EIFK31.7_RN.pdf> ([archived 11 April 2025](https://web.archive.org/web/20250411173902/https://media.kingston.com/support/downloads/SKC3000_SFYR_EIFK31.7_RN.pdf))
+- Sabrent forum, "SB-RKT4P-4TB slower read speeds in Linux over time": <https://sabrent.com/community/xenforum/topic/202658/sb-rkt4p-4tb-slower-read-speeds-in-linux-over-time>
+- GIGABYTE, technical details for the GP-AG70S2TB ([archived 17 July 2026](https://web.archive.org/web/20260717135624/https://www.gigabyte.com/SSD/AORUS-Gen4-7000s-SSD-2TB/sp)) and its official support page: <https://www.gigabyte.com/SSD/AORUS-Gen4-7000s-SSD-2TB/support>
+- Other owners: Corsair forum, "MP600 Pro XT 2TB extremely slow reads on old files" (December 2022, an MP600 PRO XT running EIFM31.3): <https://forum.corsair.com/forums/topic/181999-mp600-pro-xt-2tb-extremely-slow-reads-on-old-files/>; Level1Techs, "SSD data retention": <https://forum.level1techs.com/t/ssd-data-retention/205692>
+
+## Data
+
+The data resides in [`data/`](../data/), without including file names: `nvme0-whole-files-2026-11-26.tsv` (the table "Whole files") and `nvme0-single-reads-2026-11-20.tsv` (one line per file: age of its data in days, size, bytes written during the same clock hour, number of reads, median and maximum latency, reads exceeding 2 ms and exceeding 10 ms).
+
+Corrections and measurements of other drives are welcome as issues within this repository.

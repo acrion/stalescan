@@ -1,0 +1,41 @@
+name: Measurement
+description: Submit what stalescan --report printed for a drive, affected or not
+title: "Measurement: "
+labels: ["measurement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for measuring. A drive that reads old data at full speed is as useful a result as one that does not.
+
+        `stalescan --report` prints no paths, no serial number and no host name. Please read the block once before you submit it.
+  - type: textarea
+    id: report
+    attributes:
+      label: Output of stalescan --report
+      description: >-
+        Paste the whole block. If you ran the one-line check from the README instead, paste its output together
+        with the line that `lsblk -d -o NAME,MODEL,REV` prints for the drive, and name the filesystem.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: written
+    attributes:
+      label: How did most of the old data get onto the drive?
+      options:
+        - Written bit by bit in daily use
+        - Copied or restored in one go (from a backup, an old drive, a large download)
+        - Both
+        - I do not know
+    validations:
+      required: false
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: >-
+        For example whether you ran it more than once, how the drive is cooled, or whether its firmware was
+        updated after the old data was written.
+    validations:
+      required: false
