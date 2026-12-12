@@ -1,6 +1,6 @@
 # Slow reads of old data on Phison E18 SSDs: two GIGABYTE AORUS Gen4 7000s measured
 
-Stefan Zipproth ([acrion](https://github.com/acrion)), 27 November 2026
+Stefan Zipproth ([acrion](https://github.com/acrion)), 27 November 2026, updated 12 December 2026
 
 ## Summary
 
@@ -8,7 +8,7 @@ Stefan Zipproth ([acrion](https://github.com/acrion)), 27 November 2026
 - Not all old files are impacted. The rate at which a file ages depends on its write pattern: files created during periods when many gigabytes were written simultaneously age the most severely.
 - On the data drive, which was 90 % full with old data, the drive repeatedly failed to respond to write commands for over 30 seconds, resulting in damage to a virtual machine stored on it.
 - Re-writing the data restores performance for a few weeks.
-- The fix exists. Corsair released firmware EIFM31.7 for its drives with the same controller in July 2025: "Improved performance for handling of aged data blocks". Kingston and Sabrent also distribute updates. GIGABYTE offers no firmware newer than EIFM31.3 for this drive, and when questioned about a future update, it did not say.
+- The fix exists. Corsair released firmware EIFM31.7 for its drives with the same controller in July 2025: "Improved performance for handling of aged data blocks". Kingston and Sabrent also distribute updates. GIGABYTE offers no firmware newer than EIFM31.3 for this drive, and when questioned about a future update, it did not say. Phison, which makes the controller, sent a statement; it is quoted below.
 - Below are the measurements, a one-line check for your own drive under Linux, the cure, and my correspondence with GIGABYTE.
 
 ## The drives
@@ -148,6 +148,8 @@ Corsair's note details the exact issue mentioned above, and it pertains specific
 
 The sole software GIGABYTE offers for this drive is the SSD Toolbox for Windows (version B26.0305.1 from 18 March 2026). As far as I can tell based on its files, it does not retrieve updates online: instead, it compares the drive's firmware against a table included within the application (`FirmwareModules.xml`). For this controller, the table contains a single entry, from EIFM21.1 to EIFM21.2. Consequently, a drive running EIFM31.x will never be offered an update, whatever firmware GIGABYTE may have. Anyone can verify this by examining the [archived copy of the Toolbox](https://web.archive.org/web/20260828073927/https://download.gigabyte.com/FileList/Utility/ssd_utility_ssd-tool-box_B26.0305.1.zip).
 
+To see what an update does to data that is already slow, I have kept 35 files on the system drive out of the rewrite since 2 December 2026: 18 that read slowly, one that is beginning to, and 16 fast ones of the same age as controls. Each was read twice in pieces of 1 MiB, and 1532 of the 1558 slow pieces were slow again the second time. If a firmware update for this drive appears, I will read these files before and after it, without writing them again, and publish the result here.
+
 ## What GIGABYTE answered
 
 I reached out to GIGABYTE's support on three occasions, spanning from 20 to 26 November 2026. The complete correspondence can be found in [gigabyte-support.md](gigabyte-support.md).
@@ -157,6 +159,14 @@ I reached out to GIGABYTE's support on three occasions, spanning from 20 to 26 N
 - 26 November: Will GIGABYTE release EIFM31.7 or a later version for this drive, and when? If not, will it replace the drives under warranty? The reply from 27 November: a newer firmware "will be made available through the SSD Toolbox or published directly on the official website under the product's support page" if it becomes available, and warranty questions are handled by the original seller.
 
 So GIGABYTE did not specify if it will release the fix, or when. A request to the PC's vendor remains pending.
+
+## What Phison answered
+
+The controller and its firmware come from Phison, so on 1 December 2026 I put three questions to its press contacts: whether the improvement for aged data blocks in EIFM31.7 is a change by Phison that is available to all brands using the PS5018-E18, whether it applies to drives running EIFM31.3, and whether data that is already slow reads fast again after the update or has to be rewritten once. Phison replied on 4 December 2026 with this statement:
+
+> “At Phison, we are deeply committed to supporting consumers throughout the entire lifecycle of their products. Our dedication extends beyond delivering high-quality SSD solutions to providing ongoing after-sales support and continuous firmware development designed to further enhance performance, reliability, and the overall user experience.
+>
+> We remain firmly committed to the consumer market and to working closely with our partners to deliver products and solutions that meet the evolving needs of users. We sincerely thank everyone who chooses SSDs powered by Phison technology. Your trust and support mean a great deal to us, and we always welcome and value your feedback as we continue working to make our products and technologies even better.”
 
 ## Sources
 
