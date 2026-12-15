@@ -1,6 +1,6 @@
 # Slow reads of old data on Phison E18 SSDs: two GIGABYTE AORUS Gen4 7000s measured
 
-Stefan Zipproth ([acrion](https://github.com/acrion)), 27 November 2026, updated 12 December 2026
+Stefan Zipproth ([acrion](https://github.com/acrion)), 27 November 2026, updated 16 December 2026
 
 ## Summary
 
@@ -9,7 +9,8 @@ Stefan Zipproth ([acrion](https://github.com/acrion)), 27 November 2026, updated
 - On the data drive, which was 90 % full with old data, the drive repeatedly failed to respond to write commands for over 30 seconds, resulting in damage to a virtual machine stored on it.
 - Re-writing the data restores performance for a few weeks.
 - The fix exists. Corsair released firmware EIFM31.7 for its drives with the same controller in July 2025: "Improved performance for handling of aged data blocks". Kingston and Sabrent also distribute updates. GIGABYTE offers no firmware newer than EIFM31.3 for this drive, and when questioned about a future update, it did not say. Phison, which makes the controller, sent a statement; it is quoted below.
-- Below are the measurements, a one-line check for your own drive under Linux, the cure, and my correspondence with GIGABYTE.
+- Two other owners have run the check on four more drives. Two Seagate FireCuda with the same controller read files up to 15 months old at 842 MB/s or more.
+- Below are the measurements, a one-line check for your own drive under Linux, what other owners measured with it, the cure, and my correspondence with GIGABYTE.
 
 ## The drives
 
@@ -127,6 +128,25 @@ This is the output it produces on the system drive described here, on 27 Novembe
 
 As the age of the data, the line takes the timestamp when the file was created on this filesystem, or the time of its most recent modification if that is later. Thus, a file restored with its original timestamps is considered young, which is correct. What the line cannot see: data that was rewritten beneath the filesystem (by a balance, by `zfs rewrite`, or by the drive itself) is treated as old yet reads fast, and a file that was modified only partially is considered young. On ZFS older than 2.3, `O_DIRECT` has no effect, and a file still present in the ARC reads fast.
 
+## What other owners measured
+
+Two owners have run the line above on four more drives and posted the output in the [topic at Level1Techs](https://forum.level1techs.com/t/261286). Both agreed to have their results shown here. Each list holds 40 files.
+
+| Drive | Interface, controller, flash | Firmware | Filesystem | Age of the data | Read speed | Measured by |
+|---|---|---|---|---|---|---|
+| Seagate FireCuda 530R 1TB (ZP1000GM30063) | NVMe, Phison E18, TLC | SU6SX030 | ext4 | 65 to 459 days | 842 to 2002 MB/s | [remixedcat](https://forum.level1techs.com/t/261286/2) |
+| Seagate FireCuda 530 500GB (ZP500GM30023) | NVMe, Phison E18, TLC | SU6SM100 | ext4 | 2 to 367 days | 896 to 2395 MB/s | [remixedcat](https://forum.level1techs.com/t/261286/2) |
+| Intel D3-S4510 1.92TB (SSDSC2KB019T8) | SATA, TLC | XCV10165 | ext4 | 77 to 513 days | 316 to 392 MB/s | [homeserver78](https://forum.level1techs.com/t/261286/4) |
+| Crucial P3 4TB (CT4000P3SSD8) | NVMe, Phison E21T, QLC | P9CR30A | ZFS on one disk | 58 to 1129 days | 66 to 174 MB/s | [homeserver78](https://forum.level1techs.com/t/261286/4) |
+
+The two FireCuda have the controller of the drives measured here, and they show no sign of the fault: no file reads below 842 MB/s. On the 530R, 20 of the 40 files are 459 days old, and on the 530, 37 are 367 days old. That fits what their owner reports, a home directory restored from a backup after the system was installed: data from one large write, the kind that aged worst on my drives. The firmware of both was updated right after the installation (the drives came with SU6SX020 and SU6SM001), and most of the data was written after that. Seagate hands out firmware and its release notes only against a serial number, so I could not read what these updates change, and Seagate is missing from the table of fixes below. The lists also cannot say whether the firmware the drives came with had the fault.
+
+The Intel drive, a SATA drive for data centres, reads at the same speed at every age. That is how a list looks on a drive without the fault.
+
+The Crucial P3 reads every file at 66 to 174 MB/s, far below what an NVMe drive delivers, and the youngest file (58 days) is no faster than the oldest (three years). All of its data is read by a ZFS scrub every week. The list holds no fresh file to compare against, so it cannot say whether this is the drive. A freshly written file, read the same way, would tell; that comparison is still missing.
+
+The lists are in [`data/other-drives-2026-12.tsv`](../data/other-drives-2026-12.tsv), one line per file.
+
 ## The cure: write the data again
 
 Data that gets rewritten reads fast again, but only for weeks: on the system drive, the first data slowed down after eight weeks. Since 21 November 2026, I rewrite all data from both drives in hourly slices, ensuring each block is written once every four weeks (using ZFS with `zfs rewrite`, OpenZFS 2.4). This results in approximately 19 TB of additional writes per drive annually, and that costs warranty life: the warranty ends at 1400 TBW. On alternative filesystems, copying a file and replacing the original with the copy achieves the same outcome, yet it breaks hard links and shared extents and doubles the space a file takes in snapshots. Under Windows, utilities like DiskFresh perform this task.
@@ -174,10 +194,10 @@ The controller and its firmware come from Phison, so on 1 December 2026 I put th
 - Kingston, release notes for EIFK31.7: <https://media.kingston.com/support/downloads/SKC3000_SFYR_EIFK31.7_RN.pdf> ([archived 11 April 2025](https://web.archive.org/web/20250411173902/https://media.kingston.com/support/downloads/SKC3000_SFYR_EIFK31.7_RN.pdf))
 - Sabrent forum, "SB-RKT4P-4TB slower read speeds in Linux over time": <https://sabrent.com/community/xenforum/topic/202658/sb-rkt4p-4tb-slower-read-speeds-in-linux-over-time>
 - GIGABYTE, technical details for the GP-AG70S2TB ([archived 17 July 2026](https://web.archive.org/web/20260717135624/https://www.gigabyte.com/SSD/AORUS-Gen4-7000s-SSD-2TB/sp)) and its official support page: <https://www.gigabyte.com/SSD/AORUS-Gen4-7000s-SSD-2TB/support>
-- Other owners: Corsair forum, "MP600 Pro XT 2TB extremely slow reads on old files" (December 2022, an MP600 PRO XT running EIFM31.3): <https://forum.corsair.com/forums/topic/181999-mp600-pro-xt-2tb-extremely-slow-reads-on-old-files/>; Level1Techs, "SSD data retention": <https://forum.level1techs.com/t/ssd-data-retention/205692>
+- Other owners: Corsair forum, "MP600 Pro XT 2TB extremely slow reads on old files" (December 2022, an MP600 PRO XT running EIFM31.3): <https://forum.corsair.com/forums/topic/181999-mp600-pro-xt-2tb-extremely-slow-reads-on-old-files/>; Level1Techs, "SSD data retention": <https://forum.level1techs.com/t/ssd-data-retention/205692>, and the topic with the lists shown under "What other owners measured": <https://forum.level1techs.com/t/261286>
 
 ## Data
 
-The data resides in [`data/`](../data/), without including file names: `nvme0-whole-files-2026-11-26.tsv` (the table "Whole files") and `nvme0-single-reads-2026-11-20.tsv` (one line per file: age of its data in days, size, bytes written during the same clock hour, number of reads, median and maximum latency, reads exceeding 2 ms and exceeding 10 ms).
+The data resides in [`data/`](../data/), without including file names: `nvme0-whole-files-2026-11-26.tsv` (the table "Whole files") and `nvme0-single-reads-2026-11-20.tsv` (one line per file: age of its data in days, size, bytes written during the same clock hour, number of reads, median and maximum latency, reads exceeding 2 ms and exceeding 10 ms). `other-drives-2026-12.tsv` holds the lists of the other owners (one line per file: drive, model, firmware, filesystem, age of the data in days, read speed in MB/s, and the post it comes from).
 
 Corrections and measurements of other drives are welcome as issues within this repository.

@@ -83,7 +83,7 @@ If more than a tenth of the fresh files read slowly, the drive was busy, and the
 
 ## Your measurements
 
-If you have run stalescan, please open an issue using the [measurement form](https://github.com/acrion/stalescan/issues/new?template=measurement.yml) and include the output from `stalescan --report`. The report holds the model, firmware, and drive size, the filesystem and its level of fullness, the kernel, the drive temperature, and the values per age group, but excludes paths, serial number, and host name. If you utilized the line instead, paste its output alongside the line from `lsblk` and name the filesystem. Measurements from drives that are functioning normally are just as useful as those from drives that are not.
+If you have run stalescan, please open an issue using the [measurement form](https://github.com/acrion/stalescan/issues/new?template=measurement.yml) and include the output from `stalescan --report`. The report holds the model, firmware, and drive size, the filesystem and its level of fullness, the kernel, the drive temperature, and the values per age group, but excludes paths, serial number, and host name. If you utilized the line instead, paste its output alongside the line from `lsblk` and name the filesystem. Measurements from drives that are functioning normally are just as useful as those from drives that are not. What other owners have measured so far is in [the write-up](docs/aorus-gen4-7000s.md#what-other-owners-measured).
 
 ## Author
 
