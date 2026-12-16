@@ -166,7 +166,20 @@ The controller and firmware for these drives come from Phison, which supplies th
 
 Corsair's note details the exact issue mentioned above, and it pertains specifically to version 3x.x, which includes EIFM31.3. Kingston's note addresses only latency in general terms. Firmware updates are tied to each brand's respective drives, meaning the owner of a GIGABYTE drive cannot install Corsair's build through any supported method.
 
-The sole software GIGABYTE offers for this drive is the SSD Toolbox for Windows (version B26.0305.1 from 18 March 2026). As far as I can tell based on its files, it does not retrieve updates online: instead, it compares the drive's firmware against a table included within the application (`FirmwareModules.xml`). For this controller, the table contains a single entry, from EIFM21.1 to EIFM21.2. Consequently, a drive running EIFM31.x will never be offered an update, whatever firmware GIGABYTE may have. Anyone can verify this by examining the [archived copy of the Toolbox](https://web.archive.org/web/20260828073927/https://download.gigabyte.com/FileList/Utility/ssd_utility_ssd-tool-box_B26.0305.1.zip).
+The sole software GIGABYTE offers for this drive is the SSD Toolbox for Windows. As far as I can tell based on its files, it does not retrieve updates online: instead, it compares the drive's firmware against a table included within the application (`FirmwareModules.xml`). The Toolbox describes its own update function the same way: it installs "the latest firmware available with this version of the Toolbox". For this controller, the table contains a single entry, from EIFM21.1 to EIFM21.2. Consequently, a drive running EIFM31.x is not offered an update, whatever firmware GIGABYTE may have.
+
+That was so in version B26.0305.1 from 18 March 2026, the current one when I wrote to GIGABYTE, and it is so in B26.1207.1, which has replaced it on the support page in December 2026: the table is the same file in both, byte for byte.
+
+Anyone can check this in two minutes without installing anything, and for any later version as well. The download is a zip with an installer in it, and `7z` unpacks both:
+
+```bash
+7z x ssd_utility_ssd-tool-box_B26.1207.1.zip
+7z x -otoolbox SSDToolBox_B26.1207.1.exe
+grep EIFM toolbox/FirmwareModules/FirmwareModules.xml
+sha256sum toolbox/FirmwareModules/FirmwareModules.xml
+```
+
+The third command prints the three lines of that one entry, and the fourth `b026f78b9de43f0f202147f4e8063f94ab7044edecbbf37d21495a3f7d2781f4` for both versions. On Windows, 7-Zip opens the zip and the installer the same way. Both downloads are archived as GIGABYTE served them: [B26.0305.1](https://web.archive.org/web/20260828073927/https://download.gigabyte.com/FileList/Utility/ssd_utility_ssd-tool-box_B26.0305.1.zip) and [B26.1207.1](https://web.archive.org/web/20261216083253/https://download.gigabyte.com/FileList/Utility/ssd_utility_ssd-tool-box_B26.1207.1.zip).
 
 To see what an update does to data that is already slow, I have kept 35 files on the system drive out of the rewrite since 2 December 2026: 18 that read slowly, one that is beginning to, and 16 fast ones of the same age as controls. Each was read twice in pieces of 1 MiB, and 1532 of the 1558 slow pieces were slow again the second time. If a firmware update for this drive appears, I will read these files before and after it, without writing them again, and publish the result here.
 
@@ -193,7 +206,7 @@ The controller and its firmware come from Phison, so on 1 December 2026 I put th
 - Corsair, release notes for EIFM31.7 targeting the MP600 PRO: <https://www.corsair.com/us/en/explorer/release-notes/ssd-firmware/mp600-pro-eifm317/> ([archived 4 February 2026](https://web.archive.org/web/20260204002207/https://www.corsair.com/us/en/explorer/release-notes/ssd-firmware/mp600-pro-eifm317/))
 - Kingston, release notes for EIFK31.7: <https://media.kingston.com/support/downloads/SKC3000_SFYR_EIFK31.7_RN.pdf> ([archived 11 April 2025](https://web.archive.org/web/20250411173902/https://media.kingston.com/support/downloads/SKC3000_SFYR_EIFK31.7_RN.pdf))
 - Sabrent forum, "SB-RKT4P-4TB slower read speeds in Linux over time": <https://sabrent.com/community/xenforum/topic/202658/sb-rkt4p-4tb-slower-read-speeds-in-linux-over-time>
-- GIGABYTE, technical details for the GP-AG70S2TB ([archived 17 July 2026](https://web.archive.org/web/20260717135624/https://www.gigabyte.com/SSD/AORUS-Gen4-7000s-SSD-2TB/sp)) and its official support page: <https://www.gigabyte.com/SSD/AORUS-Gen4-7000s-SSD-2TB/support>
+- GIGABYTE, technical details for the GP-AG70S2TB ([archived 17 July 2026](https://web.archive.org/web/20260717135624/https://www.gigabyte.com/SSD/AORUS-Gen4-7000s-SSD-2TB/sp)) and its official support page: <https://www.gigabyte.com/SSD/AORUS-Gen4-7000s-SSD-2TB/support> ([archived 16 December 2026](https://web.archive.org/web/20261216083401/https://www.gigabyte.com/SSD/AORUS-Gen4-7000s-SSD-2TB/support), with SSD Toolbox B26.1207.1 among its downloads)
 - Other owners: Corsair forum, "MP600 Pro XT 2TB extremely slow reads on old files" (December 2022, an MP600 PRO XT running EIFM31.3): <https://forum.corsair.com/forums/topic/181999-mp600-pro-xt-2tb-extremely-slow-reads-on-old-files/>; Level1Techs, "SSD data retention": <https://forum.level1techs.com/t/ssd-data-retention/205692>, and the topic with the lists shown under "What other owners measured": <https://forum.level1techs.com/t/261286>
 
 ## Data
