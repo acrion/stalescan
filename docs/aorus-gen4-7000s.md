@@ -191,7 +191,11 @@ I reached out to GIGABYTE's support on three occasions, spanning from 20 to 26 N
 - 24 November: The Toolbox fails to locate one, as its table lacks an entry for EIFM31.x. The answer: if the Toolbox detects no update, there is currently no newer firmware available.
 - 26 November: Will GIGABYTE release EIFM31.7 or a later version for this drive, and when? If not, will it replace the drives under warranty? The reply from 27 November: a newer firmware "will be made available through the SSD Toolbox or published directly on the official website under the product's support page" if it becomes available, and warranty questions are handled by the original seller.
 
-So GIGABYTE did not specify if it will release the fix, or when. A request to the PC's vendor remains pending.
+So GIGABYTE did not specify if it will release the fix, or when.
+
+On 27 November I asked the vendor of the PC, to whom GIGABYTE refers for the warranty, to obtain the corrected firmware from GIGABYTE or, failing that, a replacement by drives that do not have the fault. On 16 December the vendor passed on GIGABYTE's answer: it wants the drive sent in under an RMA. About a firmware it said nothing.
+
+I have not sent the drives in. This is not a fault of one unit: a replacement on EIFM31.3 would show it again within a few months. And a drive that I have wiped for shipping holds no data of that age, so it would most likely pass a standard test. GIGABYTE can see the fault on a unit of its own, with the check above. Through the vendor I have asked it again whether and when it will release a corrected firmware, and what my drives would show that its own units and the measurements here cannot. I have also offered to test any firmware for this drive, released or not, on the 35 files described above.
 
 ## What Phison answered
 
