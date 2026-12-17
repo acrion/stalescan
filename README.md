@@ -78,7 +78,7 @@ If more than a tenth of the fresh files read slowly, the drive was busy, and the
 
 ## If a drive is affected
 
-- **Firmware.** Seek a firmware update from the brand of your drive. For the Phison E18, Corsair (EIFM31.7), Kingston (EIFK31.7), and Sabrent (R4PB47.5, via its support) have released one. [The table](docs/aorus-gen4-7000s.md#the-fix-firmware) reflects the information provided in their notes.
+- **Firmware.** Seek a firmware update from the brand of your drive. For the Phison E18, Corsair (EIFM31.7), Kingston (EIFK31.7), and Sabrent (R4PB47.5, via its support) have released one, and according to Tom's Hardware so has Seagate, which offers firmware only once the drive's serial number is entered. [The table](docs/aorus-gen4-7000s.md#the-fix-firmware) reflects the information provided in their notes, and for Seagate in that review.
 - **Rewriting.** Data that is rewritten reads swiftly once more, for some weeks. [The cure](docs/aorus-gen4-7000s.md#the-cure-write-the-data-again) says how and at what cost.
 
 ## Your measurements
