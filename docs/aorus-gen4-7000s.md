@@ -1,6 +1,6 @@
 # Slow reads of old data on Phison E18 SSDs: two GIGABYTE AORUS Gen4 7000s measured
 
-Stefan Zipproth ([acrion](https://github.com/acrion)), 27 November 2026, updated 16 December 2026
+Stefan Zipproth ([acrion](https://github.com/acrion)), 27 November 2026, updated 17 December 2026
 
 ## Summary
 
@@ -9,7 +9,7 @@ Stefan Zipproth ([acrion](https://github.com/acrion)), 27 November 2026, updated
 - On the data drive, which was 90 % full with old data, the drive repeatedly failed to respond to write commands for over 30 seconds, resulting in damage to a virtual machine stored on it.
 - Re-writing the data restores performance for a few weeks.
 - The fix exists. Corsair released firmware EIFM31.7 for its drives with the same controller in July 2025: "Improved performance for handling of aged data blocks". Kingston and Sabrent also distribute updates. GIGABYTE offers no firmware newer than EIFM31.3 for this drive, and when questioned about a future update, it did not say. Phison, which makes the controller, sent a statement; it is quoted below.
-- Two other owners have run the check on four more drives. Two Seagate FireCuda with the same controller read files up to 15 months old at 842 MB/s or more.
+- Three other owners have run the check on thirteen more drive models. Two Seagate FireCuda with the same controller read files up to 15 months old at 842 MB/s or more. A Crucial P3, with another controller of Phison's and QLC flash, is the one that reads old data far slower than fresh data: a fresh file at 2171 MB/s, files older than 200 days at 101 to 877 MB/s. Whether for the same reason, its lists cannot say.
 - Below are the measurements, a one-line check for your own drive under Linux, what other owners measured with it, the cure, and my correspondence with GIGABYTE.
 
 ## The drives
@@ -126,24 +126,40 @@ This is the output it produces on the system drive described here, on 27 Novembe
   246 days     15 MB/s
 ```
 
-As the age of the data, the line takes the timestamp when the file was created on this filesystem, or the time of its most recent modification if that is later. Thus, a file restored with its original timestamps is considered young, which is correct. What the line cannot see: data that was rewritten beneath the filesystem (by a balance, by `zfs rewrite`, or by the drive itself) is treated as old yet reads fast, and a file that was modified only partially is considered young. On ZFS older than 2.3, `O_DIRECT` has no effect, and a file still present in the ARC reads fast.
+As the age of the data, the line takes the timestamp when the file was created on this filesystem, or the time of its most recent modification if that is later. Thus, a file restored with its original timestamps is considered young, which is correct. What the line cannot see: data that was rewritten beneath the filesystem (by a balance, by `zfs rewrite`, or by the drive itself) is treated as old yet reads fast, and a file that was modified only partially is considered young. On ZFS, a file still present in the ARC reads fast, in part even with `O_DIRECT`; before 2.3, ZFS ignores the flag altogether.
 
 ## What other owners measured
 
-Two owners have run the line above on four more drives and posted the output in the [topic at Level1Techs](https://forum.level1techs.com/t/261286). Both agreed to have their results shown here. Each list holds 40 files.
+Three owners have run the line above on thirteen other drive models and posted the output in the [topic at Level1Techs](https://forum.level1techs.com/t/261286). All three agreed to have their results shown here.
 
-| Drive | Interface, controller, flash | Firmware | Filesystem | Age of the data | Read speed | Measured by |
-|---|---|---|---|---|---|---|
-| Seagate FireCuda 530R 1TB (ZP1000GM30063) | NVMe, Phison E18, TLC | SU6SX030 | ext4 | 65 to 459 days | 842 to 2002 MB/s | [remixedcat](https://forum.level1techs.com/t/261286/2) |
-| Seagate FireCuda 530 500GB (ZP500GM30023) | NVMe, Phison E18, TLC | SU6SM100 | ext4 | 2 to 367 days | 896 to 2395 MB/s | [remixedcat](https://forum.level1techs.com/t/261286/2) |
-| Intel D3-S4510 1.92TB (SSDSC2KB019T8) | SATA, TLC | XCV10165 | ext4 | 77 to 513 days | 316 to 392 MB/s | [homeserver78](https://forum.level1techs.com/t/261286/4) |
-| Crucial P3 4TB (CT4000P3SSD8) | NVMe, Phison E21T, QLC | P9CR30A | ZFS on one disk | 58 to 1129 days | 66 to 174 MB/s | [homeserver78](https://forum.level1techs.com/t/261286/4) |
+| Drive | Interface, controller, memory | Firmware | Filesystem | Files | Age of the data | Read speed | Measured by |
+|---|---|---|---|---|---|---|---|
+| Seagate FireCuda 530R 1TB (ZP1000GM30063), in a system limited to PCIe 3.0 | NVMe, Phison E18, TLC | SU6SX030 | ext4 | 40 | 65 to 459 days | 842 to 2002 MB/s | [remixedcat](https://forum.level1techs.com/t/261286/2) |
+| Seagate FireCuda 530 500GB (ZP500GM30023) | NVMe, Phison E18, TLC | SU6SM100 | ext4 | 40 | 2 to 367 days | 896 to 2395 MB/s | [remixedcat](https://forum.level1techs.com/t/261286/2) |
+| Crucial P3 4TB (CT4000P3SSD8), on 7 December | NVMe, Phison E21T, QLC | P9CR30A | ZFS on one disk | 40 | 58 to 1129 days | 66 to 174 MB/s | [homeserver78](https://forum.level1techs.com/t/261286/4) |
+| the same drive on 16 December |  |  |  | 40 | one fresh file; 39 files of 211 to 1139 days | 2171 MB/s; 101 to 877 MB/s | [homeserver78](https://forum.level1techs.com/t/261286/17) |
+| Intel D3-S4510 1.92TB (SSDSC2KB019T8) | SATA, TLC | XCV10165 | ext4 | 40 | 77 to 513 days | 316 to 392 MB/s | [homeserver78](https://forum.level1techs.com/t/261286/4) |
+| Intel P4610 6.4TB with Oracle's firmware (7361456_ICRPC2DD2ORA6.4T) | NVMe, TLC | VDV1RL04 | ZFS on one disk | 40 | 1 to 371 days | 1173 to 1614 MB/s | [homeserver78](https://forum.level1techs.com/t/261286/17) |
+| Samsung 990 PRO 1TB | NVMe, TLC | 3B2QJXD7 | ext4 | 40 | 13 to 1159 days | 1060 to 2693 MB/s, and one file at 7961 | [mattlach](https://forum.level1techs.com/t/261286/18) |
+| Samsung 980 PRO 1TB, two as a ZFS mirror | NVMe, TLC | 5B2QGXA7 | ZFS | 10 | 0 to 146 days | 1522 to 2971 MB/s | [mattlach](https://forum.level1techs.com/t/261286/15) |
+| Samsung 850 PRO 512GB | SATA, MLC | EXM04B6Q | ext4 | 40 | 39 files of 63 to 136 days; one of 933 days | 463 to 506 MB/s; 270 MB/s | [mattlach](https://forum.level1techs.com/t/261286/19) |
+| Toshiba PX04SHB020 200GB, four as two ZFS mirrors | SAS, MLC | AM04 | ZFS | 28 | 59 to 161 days | 1064 to 1802 MB/s | [mattlach](https://forum.level1techs.com/t/261286/15) |
+| Intel Optane DC P5800X 400GB | NVMe, 3D XPoint (no flash) | 2.0.0 | ext4 | 40 | 0 to 1128 days | 4140 to 4598 MB/s, and one file at 8778 | [mattlach](https://forum.level1techs.com/t/261286/12) |
+| Intel Optane 905P 960GB | NVMe, 3D XPoint (no flash) | E2010650 | XFS | 13 | 5 to 220 days | 2188 to 2357 MB/s | [mattlach](https://forum.level1techs.com/t/261286/12) |
+| Intel Optane 800P 118GB | NVMe, 3D XPoint (no flash) | K4110410 | ext4 | 8 | 0 to 504 days | 1167 to 1259 MB/s | [mattlach](https://forum.level1techs.com/t/261286/16) |
+| Intel Optane Memory M10 64GB, two as a ZFS mirror | NVMe, 3D XPoint (no flash) | K4110440 | ZFS | 6 | 152 to 766 days | 1982 to 2789 MB/s | [mattlach](https://forum.level1techs.com/t/261286/15) |
 
-The two FireCuda have the controller of the drives measured here, and they show no sign of the fault: no file reads below 842 MB/s. On the 530R, 20 of the 40 files are 459 days old, and on the 530, 37 are 367 days old. That fits what their owner reports, a home directory restored from a backup after the system was installed: data from one large write, the kind that aged worst on my drives. The firmware of both was updated right after the installation (the drives came with SU6SX020 and SU6SM001), and most of the data was written after that. Seagate hands out firmware and its release notes only against a serial number, so I could not read what these updates change, and Seagate is missing from the table of fixes below. The lists also cannot say whether the firmware the drives came with had the fault.
+The two FireCuda have the controller of the drives measured here, and they show no sign of the fault: no file reads below 842 MB/s. On the 530R, 20 of the 40 files are 459 days old, and on the 530, 37 are 367 days old. That fits what their owner reports, a home directory restored from a backup after the system was installed: data from one large write, the kind that aged worst on my drives. The firmware of both was updated right after the installation (the drives came with SU6SX020 and SU6SM001), and most of the data was written after that. Seagate hands out firmware and its release notes only against a serial number, so I could not read what these updates change, and Seagate is missing from the table of fixes below. The lists also cannot say whether the firmware the drives came with had the fault. The 530R sits in a system that is limited to PCIe 3.0, which probably keeps it near 2000 MB/s.
 
-The Intel drive, a SATA drive for data centres, reads at the same speed at every age. That is how a list looks on a drive without the fault.
+The Crucial P3 is the one other drive on which old data reads many times slower than fresh data. Its controller is another one of Phison's, the PS5021-E21T, and its flash is QLC. On 16 December a fresh file of 4 GiB read at 2.3 GB/s, and the one file of that day in the list at 2171 MB/s, while the 39 files of 211 to 1139 days read at 101 to 877 MB/s. On 7 December no file of that drive read faster than 174 MB/s, the youngest, of 58 days, included. How the fresh file was written the post does not say, so the caveat on ZFS at the end of this section applies to it. Whether the cause is the same as on my drives, the lists cannot say.
 
-The Crucial P3 reads every file at 66 to 174 MB/s, far below what an NVMe drive delivers, and the youngest file (58 days) is no faster than the oldest (three years). All of its data is read by a ZFS scrub every week. The list holds no fresh file to compare against, so it cannot say whether this is the drive. A freshly written file, read the same way, would tell; that comparison is still missing.
+What seems to differ from my drives is that the speed of old data changes on the P3. The first list was taken five days after a ZFS scrub, which reads all data, and the second sixteen hours after one; the two hold different files, picked at random each time, so this is no comparison file by file. The owner has followed the drive since it was new, in [a thread at ServeTheHome](https://forums.servethehome.com/index.php?threads/slowdown-over-time-of-crucial-p3-ssd-vs-intel-p4610.43230/): the weekly scrub of the same data fell from 552 MB/s to 343 MB/s within eight weeks, from December 2023 to February 2024, and by October 2026 it ran at 200 to 250 MiB/s. He takes that, and a "Percentage Used" of 1 % after less than one full drive write, as signs that the drive rewrites data by itself once it reads slowly enough. On my drives reading alone has not helped: a scrub reads every block once a month, and the slow files were still slow on the evening after one.
+
+Most of the other lists show how a drive without the fault looks. The two Intel drives for data centres show no slowdown with age, the SATA one up to 513 days and the P4610 up to 371. The Samsung 990 PRO has files more than three years old, and the four oldest read at 2185 to 2424 MB/s, like the young ones. The lists of the Samsung 980 PRO and of the Toshiba drives hold no file older than 146 and 161 days, so they reach back five months only. On the Samsung 850 PRO the one old file, of 933 days, reads at 270 MB/s where the 39 young ones read at 463 to 506; one file is not enough to tell.
+
+Four of the models are Intel Optane, which keeps its data in 3D XPoint and not in flash cells. They are a control for the method: flat at every age, up to 1128 days.
+
+Six of the lists come from ZFS. On ZFS a file that was written a short while ago can come from memory in part, even with `O_DIRECT`. That can make a young file look faster than the drive is, and it cannot make an old file look slow.
 
 The lists are in [`data/other-drives-2026-12.tsv`](../data/other-drives-2026-12.tsv), one line per file.
 
@@ -211,7 +227,7 @@ The controller and its firmware come from Phison, so on 1 December 2026 I put th
 - Kingston, release notes for EIFK31.7: <https://media.kingston.com/support/downloads/SKC3000_SFYR_EIFK31.7_RN.pdf> ([archived 11 April 2025](https://web.archive.org/web/20250411173902/https://media.kingston.com/support/downloads/SKC3000_SFYR_EIFK31.7_RN.pdf))
 - Sabrent forum, "SB-RKT4P-4TB slower read speeds in Linux over time": <https://sabrent.com/community/xenforum/topic/202658/sb-rkt4p-4tb-slower-read-speeds-in-linux-over-time>
 - GIGABYTE, technical details for the GP-AG70S2TB ([archived 17 July 2026](https://web.archive.org/web/20260717135624/https://www.gigabyte.com/SSD/AORUS-Gen4-7000s-SSD-2TB/sp)) and its official support page: <https://www.gigabyte.com/SSD/AORUS-Gen4-7000s-SSD-2TB/support> ([archived 16 December 2026](https://web.archive.org/web/20261216083401/https://www.gigabyte.com/SSD/AORUS-Gen4-7000s-SSD-2TB/support), with SSD Toolbox B26.1207.1 among its downloads)
-- Other owners: Corsair forum, "MP600 Pro XT 2TB extremely slow reads on old files" (December 2022, an MP600 PRO XT running EIFM31.3): <https://forum.corsair.com/forums/topic/181999-mp600-pro-xt-2tb-extremely-slow-reads-on-old-files/>; Level1Techs, "SSD data retention": <https://forum.level1techs.com/t/ssd-data-retention/205692>, and the topic with the lists shown under "What other owners measured": <https://forum.level1techs.com/t/261286>
+- Other owners: Corsair forum, "MP600 Pro XT 2TB extremely slow reads on old files" (December 2022, an MP600 PRO XT running EIFM31.3): <https://forum.corsair.com/forums/topic/181999-mp600-pro-xt-2tb-extremely-slow-reads-on-old-files/>; Level1Techs, "SSD data retention": <https://forum.level1techs.com/t/ssd-data-retention/205692>, and the topic with the lists shown under "What other owners measured": <https://forum.level1techs.com/t/261286>; ServeTheHome, "Slowdown over time of Crucial P3 SSD (vs Intel P4610)", the thread of the P3's owner: <https://forums.servethehome.com/index.php?threads/slowdown-over-time-of-crucial-p3-ssd-vs-intel-p4610.43230/>
 
 ## Data
 
